@@ -1,13 +1,12 @@
 // Firebase configuration
-// This configuration is public and can be safely committed to version control
-// API keys are restricted in Firebase Console to specific services
+// Loads from environment variables for security
 
 export const firebaseConfig = {
-  apiKey: "AIzaSyBlQSaU0CzapkcgVYv6WRSfDdbdtB0pDpk",
-  authDomain: "rajr-software-llc-website.firebaseapp.com",
-  projectId: "rajr-software-llc-website",
-  storageBucket: "rajr-software-llc-website.firebasestorage.app",
-  messagingSenderId: "264362477462",
-  appId: "1:264362477462:web:72e0f29b1cbba7507ebfb7",
-  measurementId: "G-90CKPNCVEK",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 }
