@@ -1,32 +1,17 @@
 "use server"
 
+import { initializeApp, getApps } from 'firebase/app'
+import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore'
 import { Resend } from 'resend'
-import { z } from 'zod'
+import { ContactFormSchema, type ContactFormData } from '@/lib/validation'
+import { createLogger } from '@/lib/logger'
+import { firebaseConfig } from '@/lib/firebase-config'
 
-// Validation schema with security rules
-const ContactFormSchema = z.object({
-  name: z.string()
-    .min(1, 'Name is required')
-    .max(100, 'Name must be less than 100 characters')
-    .regex(/^[a-zA-Z\s\-\.\'\']+$/, 'Name contains invalid characters'),
-  email: z.string()
-    .min(1, 'Email is required')
-    .max(255, 'Email must be less than 255 characters')
-    .email('Invalid email format')
-    .toLowerCase(),
-  company: z.string()
-    .max(100, 'Company name must be less than 100 characters')
-    .regex(/^[a-zA-Z0-9\s\-\.\'\&\,]*$/, 'Company name contains invalid characters')
-    .optional(),
-  message: z.string()
-    .min(10, 'Message must be at least 10 characters')
-    .max(5000, 'Message must be less than 5000 characters')
-})
+// Initialize Firebase (check if already initialized to avoid re-initialization)
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
+const db = getFirestore(app)
 
-type ContactFormData = z.infer<typeof ContactFormSchema>
-
-// Rate limiting store (in production, use Redis or database)
-const submissionStore = new Map<string, { count: number; lastSubmission: number }>()
+const logger = createLogger()
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -76,46 +61,82 @@ function detectSpam(data: ContactFormData): { isSpam: boolean; reason?: string }
   return { isSpam: false }
 }
 
-function checkRateLimit(clientId: string): { allowed: boolean; resetTime?: number } {
-  const now = Date.now()
+async function checkRateLimit(clientEmail: string): Promise<{ allowed: boolean; resetTime?: number }> {
   const windowMs = 15 * 60 * 1000 // 15 minutes
   const maxSubmissions = 3
+  const now = Date.now()
 
-  const clientData = submissionStore.get(clientId)
-  if (!clientData) {
-    submissionStore.set(clientId, { count: 1, lastSubmission: now })
+  try {
+    const rateLimitRef = doc(db, 'rateLimit', clientEmail)
+    const rateLimitDoc = await getDoc(rateLimitRef)
+
+    if (!rateLimitDoc.exists()) {
+      // First submission, create new entry with TTL
+      await setDoc(rateLimitRef, {
+        count: 1,
+        firstSubmission: now,
+        lastSubmission: now,
+        expiresAt: new Date(now + windowMs)
+      })
+      return { allowed: true }
+    }
+
+    const data = rateLimitDoc.data()
+    const firstSubmission = data.firstSubmission
+
+    // Check if window has expired
+    if (now - firstSubmission > windowMs) {
+      // Reset the entry
+      await setDoc(rateLimitRef, {
+        count: 1,
+        firstSubmission: now,
+        lastSubmission: now,
+        expiresAt: new Date(now + windowMs)
+      })
+      return { allowed: true }
+    }
+
+    // Check if limit exceeded
+    if (data.count >= maxSubmissions) {
+      const resetTime = firstSubmission + windowMs
+      return { allowed: false, resetTime }
+    }
+
+    // Increment count
+    await setDoc(rateLimitRef, {
+      ...data,
+      count: data.count + 1,
+      lastSubmission: now
+    })
+
+    return { allowed: true }
+  } catch (error) {
+    logger.error('Rate limit check failed', {
+      email: clientEmail,
+      error: error instanceof Error ? error.message : 'Unknown error'
+    })
+    // On error, allow submission to not block legitimate users
     return { allowed: true }
   }
-
-  // Reset if window has passed
-  if (now - clientData.lastSubmission > windowMs) {
-    submissionStore.set(clientId, { count: 1, lastSubmission: now })
-    return { allowed: true }
-  }
-
-  // Check if limit exceeded
-  if (clientData.count >= maxSubmissions) {
-    const resetTime = clientData.lastSubmission + windowMs
-    return { allowed: false, resetTime }
-  }
-
-  // Increment count
-  submissionStore.set(clientId, { count: clientData.count + 1, lastSubmission: now })
-  return { allowed: true }
 }
 
 export async function sendContactEmail(rawData: ContactFormData) {
+  const requestId = logger.getRequestId()
+  
   try {
     // Validate required environment variables
     if (!process.env.RESEND_API_KEY) {
-      console.error("RESEND_API_KEY is not configured")
+      logger.error("RESEND_API_KEY is not configured", { requestId })
       return { success: false, error: "Email service not configured" }
     }
 
     // Validate and sanitize input data
     const validationResult = ContactFormSchema.safeParse(rawData)
     if (!validationResult.success) {
-      console.warn("Invalid form data:", validationResult.error.errors)
+      logger.warn("Invalid form data", { 
+        requestId,
+        errors: validationResult.error.errors 
+      })
       return { 
         success: false, 
         error: "Invalid form data",
@@ -124,15 +145,23 @@ export async function sendContactEmail(rawData: ContactFormData) {
     }
 
     const data = validationResult.data
+    const clientEmail = data.email.toLowerCase()
 
-    // Create client identifier for rate limiting (in production, use IP address)
-    const clientId = data.email.toLowerCase()
+    logger.info("Contact form submission received", {
+      requestId,
+      email: clientEmail,
+      hasCompany: !!data.company
+    })
 
     // Check rate limiting
-    const rateLimitCheck = checkRateLimit(clientId)
+    const rateLimitCheck = await checkRateLimit(clientEmail)
     if (!rateLimitCheck.allowed) {
       const resetTime = rateLimitCheck.resetTime ? new Date(rateLimitCheck.resetTime) : null
-      console.warn(`Rate limit exceeded for ${clientId}`)
+      logger.warn("Rate limit exceeded", {
+        requestId,
+        email: clientEmail,
+        resetTime: resetTime?.toISOString()
+      })
       return {
         success: false,
         error: "Too many submissions. Please try again later.",
@@ -143,7 +172,11 @@ export async function sendContactEmail(rawData: ContactFormData) {
     // Spam detection
     const spamCheck = detectSpam(data)
     if (spamCheck.isSpam) {
-      console.warn(`Spam detected from ${clientId}: ${spamCheck.reason}`)
+      logger.warn("Spam detected", {
+        requestId,
+        email: clientEmail,
+        reason: spamCheck.reason
+      })
       // Return success to avoid revealing spam detection to malicious users
       return { success: true }
     }
@@ -156,12 +189,9 @@ export async function sendContactEmail(rawData: ContactFormData) {
       message: sanitizeHtml(data.message.trim())
     }
 
-    // Log the submission (for debugging)
-    console.log("Contact form submission:", {
-      name: sanitizedData.name,
-      email: sanitizedData.email,
-      company: sanitizedData.company,
-      timestamp: new Date().toISOString(),
+    logger.info("Contact form data validated and sanitized", {
+      requestId,
+      email: sanitizedData.email
     })
 
     // Send email using Resend
@@ -211,15 +241,27 @@ export async function sendContactEmail(rawData: ContactFormData) {
     })
 
     if (error) {
-      console.error("Resend API error:", error)
+      logger.error("Email send failed", {
+        requestId,
+        email: sanitizedData.email,
+        error: error.message
+      })
       return { success: false, error: "Failed to send email" }
     }
 
-    console.log("Email sent successfully:", emailData?.id)
+    logger.info("Contact form email sent successfully", {
+      requestId,
+      email: sanitizedData.email,
+      messageId: emailData?.id
+    })
+
     return { success: true, messageId: emailData?.id }
 
   } catch (error) {
-    console.error("Error sending contact email:", error)
+    logger.error("Unexpected error in sendContactEmail", {
+      requestId,
+      error: error instanceof Error ? error.message : 'Unknown error'
+    })
     return { success: false, error: "Failed to send email" }
   }
 }

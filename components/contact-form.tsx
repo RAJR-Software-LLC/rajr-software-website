@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -8,70 +10,34 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Mail, Send, CheckCircle, AlertCircle, Shield } from "lucide-react"
 import { sendContactEmail } from "@/app/actions/contact"
+import { ContactFormSchema, type ContactFormData } from "@/lib/validation"
 
 export function ContactForm() {
-  const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error" | "rate-limited">("idle")
   const [errorMessage, setErrorMessage] = useState<string>("")
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    company: "",
-    message: "",
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    reset,
+    watch,
+  } = useForm<ContactFormData>({
+    resolver: zodResolver(ContactFormSchema),
+    mode: "onBlur",
   })
-  const [fieldErrors, setFieldErrors] = useState<{ [key: string]: string }>({})
 
-  // Client-side validation
-  const validateField = (name: string, value: string): string => {
-    switch (name) {
-      case 'name':
-        if (!value.trim()) return 'Name is required'
-        if (value.length > 100) return 'Name must be less than 100 characters'
-        if (!/^[a-zA-Z\s\-\.\'\']+$/.test(value)) return 'Name contains invalid characters'
-        return ''
-      case 'email':
-        if (!value.trim()) return 'Email is required'
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Invalid email format'
-        return ''
-      case 'company':
-        if (value.length > 100) return 'Company name must be less than 100 characters'
-        if (value && !/^[a-zA-Z0-9\s\-\.\'\'\&\,]*$/.test(value)) return 'Company name contains invalid characters'
-        return ''
-      case 'message':
-        if (!value.trim()) return 'Message is required'
-        if (value.length < 10) return 'Message must be at least 10 characters'
-        if (value.length > 5000) return 'Message must be less than 5000 characters'
-        return ''
-      default:
-        return ''
-    }
-  }
+  const messageValue = watch("message") || ""
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsSubmitting(true)
+  const onSubmit = async (data: ContactFormData) => {
     setSubmitStatus("idle")
     setErrorMessage("")
-    setFieldErrors({})
-
-    // Client-side validation
-    const errors: { [key: string]: string } = {}
-    Object.entries(formData).forEach(([key, value]) => {
-      const error = validateField(key, value)
-      if (error) errors[key] = error
-    })
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors)
-      setIsSubmitting(false)
-      return
-    }
 
     try {
-      const result = await sendContactEmail(formData)
+      const result = await sendContactEmail(data)
       if (result.success) {
         setSubmitStatus("success")
-        setFormData({ name: "", email: "", company: "", message: "" })
+        reset()
       } else {
         if (result.error?.includes("Too many submissions")) {
           setSubmitStatus("rate-limited")
@@ -85,23 +51,7 @@ export function ContactForm() {
       console.error("Contact form error:", error)
       setSubmitStatus("error")
       setErrorMessage("Network error. Please try again.")
-    } finally {
-      setIsSubmitting(false)
     }
-  }
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    
-    // Clear field error when user starts typing
-    if (fieldErrors[name]) {
-      setFieldErrors(prev => ({ ...prev, [name]: '' }))
-    }
-    
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }))
   }
 
   return (
@@ -148,42 +98,36 @@ export function ContactForm() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="grid md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="name">Full Name *</Label>
             <Input
               id="name"
-              name="name"
               type="text"
-              required
-              value={formData.name}
-              onChange={handleChange}
               placeholder="John Doe"
               disabled={isSubmitting}
-              className={fieldErrors.name ? "border-red-500" : ""}
+              className={errors.name ? "border-red-500" : ""}
               maxLength={100}
+              {...register("name")}
             />
-            {fieldErrors.name && (
-              <p className="text-sm text-red-600">{fieldErrors.name}</p>
+            {errors.name && (
+              <p className="text-sm text-red-600">{errors.name.message}</p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email Address *</Label>
             <Input
               id="email"
-              name="email"
               type="email"
-              required
-              value={formData.email}
-              onChange={handleChange}
               placeholder="john@company.com"
               disabled={isSubmitting}
-              className={fieldErrors.email ? "border-red-500" : ""}
+              className={errors.email ? "border-red-500" : ""}
               maxLength={255}
+              {...register("email")}
             />
-            {fieldErrors.email && (
-              <p className="text-sm text-red-600">{fieldErrors.email}</p>
+            {errors.email && (
+              <p className="text-sm text-red-600">{errors.email.message}</p>
             )}
           </div>
         </div>
@@ -192,17 +136,15 @@ export function ContactForm() {
           <Label htmlFor="company">Company/Organization</Label>
           <Input
             id="company"
-            name="company"
             type="text"
-            value={formData.company}
-            onChange={handleChange}
             placeholder="Your Company Name"
             disabled={isSubmitting}
-            className={fieldErrors.company ? "border-red-500" : ""}
+            className={errors.company ? "border-red-500" : ""}
             maxLength={100}
+            {...register("company")}
           />
-          {fieldErrors.company && (
-            <p className="text-sm text-red-600">{fieldErrors.company}</p>
+          {errors.company && (
+            <p className="text-sm text-red-600">{errors.company.message}</p>
           )}
         </div>
 
@@ -210,23 +152,20 @@ export function ContactForm() {
           <Label htmlFor="message">Project Details *</Label>
           <Textarea
             id="message"
-            name="message"
-            required
-            value={formData.message}
-            onChange={handleChange}
             placeholder="Tell us about your project, timeline, and any specific requirements..."
-            className={`min-h-[120px] ${fieldErrors.message ? "border-red-500" : ""}`}
+            className={`min-h-[120px] ${errors.message ? "border-red-500" : ""}`}
             disabled={isSubmitting}
             maxLength={5000}
+            {...register("message")}
           />
           <div className="flex justify-between items-center">
-            {fieldErrors.message ? (
-              <p className="text-sm text-red-600">{fieldErrors.message}</p>
+            {errors.message ? (
+              <p className="text-sm text-red-600">{errors.message.message}</p>
             ) : (
               <div></div>
             )}
             <p className="text-xs text-muted-foreground">
-              {formData.message.length}/5000 characters
+              {messageValue.length}/5000 characters
             </p>
           </div>
         </div>
