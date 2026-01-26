@@ -1,0 +1,12 @@
+# Allow all crawlers
+User-agent: *
+Allow: /
+
+# Disallow sensitive areas
+Disallow: /api/
+Disallow: /.env
+Disallow: /.git
+Disallow: /private/
+
+# Specify sitemap location for Google to discover all pages
+Sitemap: https://rajrsoftware.com/sitemap.xml

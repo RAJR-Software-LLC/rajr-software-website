@@ -1,19 +1,19 @@
-"use client"
+"use client";
 
-import { useEffect } from "react"
-import { Button } from "@/components/ui/button"
-import { AlertCircle } from "lucide-react"
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { AlertCircle } from "lucide-react";
 
 export default function Error({
   error,
   reset,
 }: {
-  error: Error & { digest?: string }
-  reset: () => void
+  error: Error & { digest?: string };
+  reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Application error:", error)
-  }, [error])
+    console.error("Application error:", error);
+  }, [error]);
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
@@ -24,7 +24,8 @@ export default function Error({
           </div>
           <h2 className="text-2xl font-bold mb-2">Something went wrong</h2>
           <p className="text-muted-foreground mb-6">
-            We encountered an unexpected error. Please try again or contact us if the problem persists.
+            We encountered an unexpected error. Please try again or contact us
+            if the problem persists.
           </p>
           <div className="space-y-3">
             <Button
@@ -36,7 +37,7 @@ export default function Error({
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => window.location.href = "/"}
+              onClick={() => (window.location.href = "/")}
             >
               Go home
             </Button>
@@ -44,5 +45,5 @@ export default function Error({
         </div>
       </div>
     </div>
-  )
+  );
 }

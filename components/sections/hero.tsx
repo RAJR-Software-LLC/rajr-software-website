@@ -1,70 +1,70 @@
-"use client";
-
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Mail, ArrowRight } from "lucide-react";
+import { ArrowRight, Code2, Lightbulb } from "lucide-react";
 
-export const heroMetadata = {
-  title: "Custom Software Solutions for Growing Organizations | RAJR Software LLC",
-  description: "Family-owned software development company delivering high-quality custom solutions, consulting, and ongoing support for businesses and non-profits nationwide.",
-}
-
-export function HeroSection() {
+export function Hero() {
   return (
-    <section className="relative py-24 lg:py-32">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <Badge variant="secondary" className="mb-4">
-              Family-Owned Business
-            </Badge>
-            <h1 className="text-4xl lg:text-6xl font-bold text-balance mb-6">
-              Custom Software Solutions for{" "}
-              <span className="text-primary">Growing Organizations</span>
-            </h1>
-            <p className="text-xl text-muted-foreground text-pretty mb-8 leading-relaxed">
-              We deliver thoughtful, high-quality software development and
-              consulting services tailored to each client&apos;s unique needs.
-              Building long-term relationships grounded in trust,
-              collaboration, and technical excellence.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <Button
-                size="lg"
-                className="bg-primary hover:bg-primary/90"
-                onClick={() =>
-                  document
-                    .getElementById("contact")
-                    ?.scrollIntoView({ behavior: "smooth" })
-                }
-              >
-                <Mail className="w-5 h-5 mr-2" />
-                Start Your Project
-                <ArrowRight className="w-5 h-5 ml-2" />
-              </Button>
+    <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-20">
+      {/* Background grid pattern */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
+
+      <div className="relative z-10 mx-auto max-w-7xl px-6 lg:px-8 text-center">
+        <div className="flex items-center justify-center gap-2 mb-8">
+          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-accent/50 border border-border text-sm text-muted-foreground">
+            <Code2 className="size-4" />
+            Software Development & Consulting
+          </span>
+        </div>
+
+        <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-6xl lg:text-7xl text-balance">
+          Custom software you
+          <br />
+          <span className="text-muted-foreground">actually own.</span>
+        </h1>
+
+        <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+          Custom software, built with care. We partner with small businesses and
+          growing organizations to design, build, and maintain modern software
+          that fits your reality. No more renting website templates. With RAJR,
+          you work directly with real developers, own everything we create
+          together, and gain a long-term technical partner you can trust.
+        </p>
+
+        <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <Button asChild size="lg" className="gap-2">
+            <Link href="#contact">
+              Start Your Project
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="outline"
+            size="lg"
+            className="gap-2 bg-transparent"
+          >
+            <Link href="#services">
+              <Lightbulb className="size-4" />
+              Explore Services
+            </Link>
+          </Button>
+        </div>
+
+        {/* Stats */}
+        <div className="mt-20 grid grid-cols-2 gap-8 sm:grid-cols-4">
+          {[
+            { value: "1-3", label: "Active Projects per Developer" },
+            { value: "0", label: "Middlemen" },
+            { value: "100%", label: "Client Satisfaction" },
+            { value: "24hr", label: "Average Response Time" },
+          ].map((stat) => (
+            <div key={stat.label} className="text-center">
+              <p className="text-3xl font-bold text-foreground sm:text-4xl">
+                {stat.value}
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">{stat.label}</p>
             </div>
-          </div>
-          <div className="relative">
-            <div className="bg-card border border-border rounded-lg p-6 shadow-lg">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center space-x-2">
-                  <div className="w-3 h-3 bg-destructive rounded-full"></div>
-                  <div className="w-3 h-3 bg-accent rounded-full"></div>
-                  <div className="w-3 h-3 bg-secondary rounded-full"></div>
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  rajrsoftware.com
-                </span>
-              </div>
-              <div className="space-y-3">
-                <div className="h-4 bg-muted rounded w-3/4"></div>
-                <div className="h-4 bg-muted rounded w-1/2"></div>
-                <div className="h-4 bg-primary/20 rounded w-2/3"></div>
-                <div className="h-4 bg-muted rounded w-5/6"></div>
-                <div className="h-4 bg-secondary/20 rounded w-1/3"></div>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </section>
