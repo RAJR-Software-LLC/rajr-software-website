@@ -1,11 +1,41 @@
-# Allow all crawlers
+# Block common scanners and bots
+User-agent: sqlmap
+Disallow: /
+
+User-agent: nikto
+Disallow: /
+
+User-agent: nmap
+Disallow: /
+
+# Allow legitimate crawlers
 User-agent: *
 Allow: /
 
-# Disallow sensitive areas
-Disallow: /api/
+# Disallow sensitive areas and common scanner targets
 Disallow: /.env
 Disallow: /.git
+Disallow: /.vscode/
+Disallow: /@vite/
+Disallow: /actuator/
+Disallow: /swagger
+Disallow: /swagger-ui
+Disallow: /webjars/
+Disallow: /api-docs/
+Disallow: /api/swagger
+Disallow: /debug/
+Disallow: /ecp/
+Disallow: /exec
+Disallow: /nodesync
+Disallow: /info.php
+Disallow: /config.json
+Disallow: /telescope/
+Disallow: /META-INF/
+Disallow: /_all_dbs
+Disallow: /v2/_catalog
+Disallow: /login.action
+Disallow: /server-status
+Disallow: /server
 Disallow: /private/
 
 # Specify sitemap location for Google to discover all pages
