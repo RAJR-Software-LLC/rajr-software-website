@@ -4,6 +4,7 @@ import { Contact } from "@/components/sections/contact";
 import { Footer } from "@/components/sections/footer";
 import { Header } from "@/components/sections/header";
 import { Hero } from "@/components/sections/hero";
+// import { Partners } from "@/components/sections/partners";
 import { Services } from "@/components/sections/services";
 
 export default function HomePage() {
@@ -12,6 +13,7 @@ export default function HomePage() {
       <Header />
       <Hero />
       <Services />
+      {/* <Partners /> */}
       <BrandTransition />
       <About />
       <Contact />
